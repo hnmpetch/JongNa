@@ -1,0 +1,20 @@
+{
+  "name": "jongna",
+  "module": "index.ts",
+  "type": "module",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "devDependencies": {
+    "@types/bun": "latest"
+  },
+  "peerDependencies": {
+    "typescript": "^5"
+  },
+  "scripts": {
+    "dev": "bun run --filter='*' dev",
+    "build": "bun run --filter='./packages/shared' build && bun run --filter='./apps/*' build"
+  }
+}

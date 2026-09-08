@@ -1,9 +1,14 @@
 import { serializerCompiler, validatorCompiler, type ZodTypeProvider } from "@fastify/type-provider-zod";
 import cors from "@fastify/cors";
+import multipart from "@fastify/multipart";
+import fastifyStatic from "@fastify/static";
 import { fromNodeHeaders } from "better-auth/node";
 import Fastify from "fastify";
 import auth from "./src/lib/auth";
+import { ensureUploadDirs, ROOMS_DIR } from "./src/lib/uploads";
 import roomRouter from "./src/routers/roomRouter";
+
+await ensureUploadDirs();
 
 const fastify = Fastify({ logger: true }).withTypeProvider<ZodTypeProvider>();
 fastify.setValidatorCompiler(validatorCompiler);
@@ -14,7 +19,10 @@ const allowedWebOrigins = [...new Set([
   "http://localhost:5173",
   "http://127.0.0.1:5173",
 ].filter((origin): origin is string => Boolean(origin)))];
-fastify.register(cors, { origin: allowedWebOrigins, credentials: true });
+fastify.register(cors, { origin: allowedWebOrigins, credentials: true, methods:["GET", "POST", "PATCH", "QUERY", "OPTION"] });
+fastify.register(multipart, { limits: { fileSize: 5 * 1024 * 1024 } });
+// Only the final `rooms` directory is served publicly; pending `temp` uploads stay private.
+fastify.register(fastifyStatic, { root: ROOMS_DIR, prefix: "/uploads/" });
 
 // Better Auth endpoints stay public. Every /api/rooms endpoint has session middleware.
 fastify.route({

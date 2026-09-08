@@ -1,7 +1,12 @@
 import axios from "axios";
-import type { ApiResponse, DashboardStats, Room, RoomInput, RoomPage, RoomType, RoomTypeInput, RoomUpdate } from "@jongna/shared";
+import type { ApiResponse, DashboardStats, Room, RoomImageUpload, RoomInput, RoomPage, RoomType, RoomTypeInput, RoomUpdate } from "@jongna/shared";
 
 export const apiOrigin = import.meta.env.VITE_API_ORIGIN ?? `${window.location.protocol}//${window.location.hostname}:4001`;
+
+/** Room images are served from the `rooms` upload directory; `image` is just the stored filename. */
+export function roomImageUrl(image: string | null | undefined): string | null {
+  return image ? `${apiOrigin}/uploads/${image}` : null;
+}
 
 const api = axios.create({
   baseURL: `${apiOrigin}/api`,
@@ -26,6 +31,11 @@ export const roomApi = {
   create: (input: RoomInput) => unwrap<Room>(api.post("/rooms", input)),
   update: (id: string, input: RoomUpdate) => unwrap<Room>(api.patch(`/rooms/${id}`, input)),
   remove: (id: string) => unwrap<{ id: string }>(api.delete(`/rooms/${id}`)),
+  uploadImage: (file: File) => {
+    const formData = new FormData();
+    formData.append("file", file);
+    return unwrap<RoomImageUpload>(api.post("/rooms/images", formData, { headers: { "Content-Type": "multipart/form-data" } }));
+  },
 };
 
 export function apiError(error: unknown) {

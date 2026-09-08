@@ -1,5 +1,6 @@
 import type { Room, RoomInput, RoomPage, RoomStatus, RoomType, RoomTypeInput, RoomUpdate } from "@jongna/shared";
 import { client } from "../lib/auth";
+import { deleteRoomImage, promoteTempImage } from "../lib/uploads";
 
 const roomSelect = {
   id: true,
@@ -7,6 +8,7 @@ const roomSelect = {
   roomTypeId: true,
   price: true,
   status: true,
+  image: true,
   createdAt: true,
   updatedAt: true,
   roomType: { select: { id: true, name: true, description: true } },
@@ -18,6 +20,7 @@ type RoomRecord = {
   roomTypeId: number;
   price: { toString(): string } | number;
   status: string;
+  image: string | null;
   createdAt: Date;
   updatedAt: Date;
   roomType: { id: number; name: string; description: string | null };
@@ -30,6 +33,7 @@ function toRoomDto(room: RoomRecord): Room {
     roomTypeId: room.roomTypeId,
     price: Number(room.price),
     status: room.status as RoomStatus,
+    image: room.image,
     createdAt: room.createdAt.toISOString(),
     updatedAt: room.updatedAt.toISOString(),
     roomType: room.roomType,
@@ -86,7 +90,10 @@ export async function createRoom(input: RoomInput): Promise<Room | null> {
   ]);
   if (existing || !roomType) return null;
 
-  const room = await client.room.create({ data: input, select: roomSelect });
+  const { image, ...rest } = input;
+  if (image && !(await promoteTempImage(image))) return null;
+
+  const room = await client.room.create({ data: { ...rest, image: image ?? null }, select: roomSelect });
   return toRoomDto(room);
 }
 
@@ -103,7 +110,18 @@ export async function updateRoom(id: string, input: RoomUpdate): Promise<Room | 
     if (!roomType) return null;
   }
 
-  const room = await client.room.update({ where: { id }, data: input, select: roomSelect });
+  const { image, ...rest } = input;
+  let imageUpdate: { image?: string | null } = {};
+  if (image === null) {
+    if (existing.image) await deleteRoomImage(existing.image);
+    imageUpdate = { image: null };
+  } else if (image !== undefined && image !== existing.image) {
+    if (!(await promoteTempImage(image))) return null;
+    if (existing.image) await deleteRoomImage(existing.image);
+    imageUpdate = { image };
+  }
+
+  const room = await client.room.update({ where: { id }, data: { ...rest, ...imageUpdate }, select: roomSelect });
   return toRoomDto(room);
 }
 

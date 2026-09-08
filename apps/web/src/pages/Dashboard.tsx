@@ -1,6 +1,6 @@
-import { type FormEvent, useCallback, useEffect, useState } from "react";
-import type { DashboardStats, Room, RoomInput, RoomStatus, RoomType, RoomTypeInput } from "@jongna/shared";
-import { apiError, roomApi } from "../lib/api";
+import { type ChangeEvent, type FormEvent, useCallback, useEffect, useState } from "react";
+import type { DashboardStats, Room, RoomInput, RoomStatus, RoomType, RoomTypeInput, RoomUpdate } from "@jongna/shared";
+import { apiError, roomApi, roomImageUrl } from "../lib/api";
 import { authClient } from "../lib/auth";
 
 const emptyStats: DashboardStats = { total: 0, available: 0, unavailable: 0, cleaning: 0 };
@@ -20,17 +20,48 @@ function RoomEditor({ room, roomTypes, onClose, onSaved }: {
   const [roomTypeId, setRoomTypeId] = useState(String(room?.roomTypeId ?? roomTypes[0]?.id ?? ""));
   const [price, setPrice] = useState(String(room?.price ?? ""));
   const [status, setStatus] = useState<Exclude<RoomStatus, "DELETED">>(room?.status === "DELETED" ? "UNAVILIBLE" : room?.status ?? "UNAVILIBLE");
+  const [image, setImage] = useState<string | null>(room?.image ?? null);
+  const [imagePreview, setImagePreview] = useState<string | null>(roomImageUrl(room?.image));
+  const [uploadingImage, setUploadingImage] = useState(false);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+
+  async function handleImageChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    setError("");
+    const previousPreview = imagePreview;
+    setImagePreview(URL.createObjectURL(file));
+    setUploadingImage(true);
+    try {
+      const uploaded = await roomApi.uploadImage(file);
+      setImage(uploaded.image);
+    } catch (requestError) {
+      setError(apiError(requestError));
+      setImagePreview(previousPreview);
+    } finally {
+      setUploadingImage(false);
+    }
+  }
+
+  function removeImage() {
+    setImage(null);
+    setImagePreview(null);
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSaving(true);
     setError("");
     try {
-      const payload: RoomInput = { number, roomTypeId: Number(roomTypeId), price: Number(price), status };
-      if (room) await roomApi.update(room.id, payload);
-      else await roomApi.create(payload);
+      if (room) {
+        const payload: RoomUpdate = { number, roomTypeId: Number(roomTypeId), price: Number(price), status, image };
+        await roomApi.update(room.id, payload);
+      } else {
+        const payload: RoomInput = { number, roomTypeId: Number(roomTypeId), price: Number(price), status, ...(image ? { image } : {}) };
+        await roomApi.create(payload);
+      }
       await onSaved();
       onClose();
     } catch (requestError) {
@@ -52,8 +83,14 @@ function RoomEditor({ room, roomTypes, onClose, onSaved }: {
       <label>สถานะ<select value={status} onChange={(e) => setStatus(e.target.value as Exclude<RoomStatus, "DELETED">)}>
         {Object.entries(statusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
       </select></label>
+      <label>รูปภาพห้องพัก <span className="ไม่บังคับ-label">optional</span>
+        {imagePreview && <img className="room-image-preview" src={imagePreview} alt="ตัวอย่างรูปห้องพัก" />}
+        <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={(e) => void handleImageChange(e)} disabled={uploadingImage} />
+        {uploadingImage && <span className="image-upload-status">กำลังอัปโหลดรูปภาพ…</span>}
+        {imagePreview && !uploadingImage && <button type="button" className="text-button" onClick={removeImage}>ลบรูปภาพ</button>}
+      </label>
       {error && <p className="form-error">{error}</p>}
-      <div className="form-actions"><button type="button" className="secondary-button" onClick={onClose}>ยกเลิก</button><button className="primary-button" disabled={saving || !roomTypes.length}>{saving ? "กำลังบันทึก…" : "บันทึกห้องพัก"}</button></div>
+      <div className="form-actions"><button type="button" className="secondary-button" onClick={onClose}>ยกเลิก</button><button className="primary-button" disabled={saving || uploadingImage || !roomTypes.length}>{saving ? "กำลังบันทึก…" : "บันทึกห้องพัก"}</button></div>
     </form>
   </aside>;
 }
@@ -151,7 +188,7 @@ export default function Dashboard() {
       </tbody></table></div>
     </section>
     {selectedRoom && <aside className="detail-panel"><div className="panel-heading"><div><p className="eyebrow">รายละเอียดห้องพัก</p><h2>ห้อง {selectedRoom.number}</h2></div><button className="icon-button" onClick={() => setSelectedRoom(null)} aria-label="ปิด">×</button></div>
-      <dl><div><dt>ประเภทห้อง</dt><dd>{selectedRoom.roomType.name}</dd></div><div><dt>ราคาต่อคืน</dt><dd>฿{selectedRoom.price.toLocaleString()}</dd></div><div><dt>สถานะ</dt><dd>{statusLabels[selectedRoom.status as Exclude<RoomStatus, "DELETED">]}</dd></div><div><dt>รายละเอียด</dt><dd>{selectedRoom.roomType.description || "ไม่มีรายละเอียด"}</dd></div><div><dt>สร้างเมื่อ</dt><dd>{new Date(selectedRoom.createdAt).toLocaleString()}</dd></div><div><dt>รหัสห้อง</dt><dd className="id-value">{selectedRoom.id}</dd></div></dl>
+      <dl><div><dt>ประเภทห้อง</dt><dd>{selectedRoom.roomType.name}</dd></div><div><dt>ราคาต่อคืน</dt><dd>฿{selectedRoom.price.toLocaleString()}</dd></div><div><dt>สถานะ</dt><dd>{statusLabels[selectedRoom.status as Exclude<RoomStatus, "DELETED">]}</dd></div><div><dt>รายละเอียด</dt><dd>{selectedRoom.roomType.description || "ไม่มีรายละเอียด"}</dd></div><div><dt>สร้างเมื่อ</dt><dd>{new Date(selectedRoom.createdAt).toLocaleString()}</dd></div></dl>
       {canManage && <div className="form-actions"><button className="secondary-button" onClick={() => setEditorRoom(selectedRoom)}>แก้ไข</button><button className="danger-button" onClick={() => void removeSelected()}>ลบ</button></div>}
     </aside>}
     {editorRoom !== undefined && <RoomEditor room={editorRoom} roomTypes={roomTypes} onClose={() => setEditorRoom(undefined)} onSaved={loadDashboard} />}

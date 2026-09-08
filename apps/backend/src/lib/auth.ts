@@ -8,6 +8,12 @@ const database = new Pool({
     connectionString: process.env['DATABASE_URL']
 })
 
+const trustedOrigins = [...new Set([
+    process.env.WEB_ORIGIN,
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+].filter((origin): origin is string => Boolean(origin)))];
+
 export const client = new PrismaClient({
     adapter: new PrismaPg({
         connectionString: process.env.DATABASE_URL
@@ -21,9 +27,7 @@ export const auth = betterAuth({
             provider: "postgresql"
         },
     ),
-    trustedOrigins: [
-        "http://localhost:5173"
-    ],
+    trustedOrigins,
     emailAndPassword: {
         enabled: true
     }

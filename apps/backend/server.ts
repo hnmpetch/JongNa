@@ -1,51 +1,48 @@
 import { serializerCompiler, validatorCompiler, type ZodTypeProvider } from "@fastify/type-provider-zod";
+import cors from "@fastify/cors";
 import { fromNodeHeaders } from "better-auth/node";
 import Fastify from "fastify";
 import auth from "./src/lib/auth";
+import roomRouter from "./src/routers/roomRouter";
 
-const fastify = Fastify({
-    logger: true
-}).withTypeProvider<ZodTypeProvider>()
+const fastify = Fastify({ logger: true }).withTypeProvider<ZodTypeProvider>();
+fastify.setValidatorCompiler(validatorCompiler);
+fastify.setSerializerCompiler(serializerCompiler);
 
-// * I'am use Zod with fastify
-// * Fix the router too
+const allowedWebOrigins = [...new Set([
+  process.env.WEB_ORIGIN,
+  "http://localhost:5173",
+  "http://127.0.0.1:5173",
+].filter((origin): origin is string => Boolean(origin)))];
+fastify.register(cors, { origin: allowedWebOrigins, credentials: true });
 
-fastify.setValidatorCompiler(validatorCompiler)
-fastify.setSerializerCompiler(serializerCompiler)
-
+// Better Auth endpoints stay public. Every /api/rooms endpoint has session middleware.
 fastify.route({
-    method: ["GET", "POST"],
-    url: "/api/auth/*",
-    async handler(request, reply) {
-        try {
-            const url = new URL(request.url, `http://${request.headers.host}`)
-
-            const headers = fromNodeHeaders(request.headers)
-
-            const req = new Request(url.toString(), {
-                method: request.method,
-                headers,
-                ...(request.body? { body: JSON.stringify(request.body) } : {} )
-            })
-
-            const response = await auth.handler(req)
-
-            reply.status(response.status)
-            response.headers.forEach((value, key) => reply.header(key, value))
-            return reply.send(response.body ? await response.text() : null)
-        } catch (error) {
-            fastify.log.error(`Authentication error: ${error}`)
-            return reply.status(500).send({
-                error: "Internal authentication error",
-                code: "AUTH_FAILURE"
-            })
-        }
+  method: ["GET", "POST"],
+  url: "/api/auth/*",
+  async handler(request, reply) {
+    try {
+      const url = new URL(request.url, `http://${request.headers.host}`);
+      const headers = fromNodeHeaders(request.headers);
+      const response = await auth.handler(new Request(url, {
+        method: request.method,
+        headers,
+        body: request.body === undefined ? undefined : JSON.stringify(request.body),
+      }));
+      response.headers.forEach((value, key) => reply.header(key, value));
+      return reply.code(response.status).send(response.body ? await response.text() : null);
+    } catch (error) {
+      fastify.log.error(error, "Authentication error");
+      return reply.code(500).send({ success: false, message: "Authentication service error." });
     }
-})
+  },
+});
 
+fastify.register(roomRouter, { prefix: "/api/rooms" });
 
-fastify.listen({
-    port: process.env.PORT
-}, (err, adds) => {
-    fastify.log.info("Server stating..")
-})
+try {
+  await fastify.listen({ port: Number(process.env.PORT ?? 4001), host: process.env.HOST ?? "0.0.0.0" });
+} catch (error) {
+  fastify.log.error(error);
+  process.exit(1);
+}

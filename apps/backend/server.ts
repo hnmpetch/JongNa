@@ -7,6 +7,7 @@ import Fastify from "fastify";
 import auth from "./src/lib/auth";
 import { ensureUploadDirs, ROOMS_DIR } from "./src/lib/uploads";
 import roomRouter from "./src/routers/roomRouter";
+import BookingRoute from "./src/routers/bookingRouter";
 
 await ensureUploadDirs();
 
@@ -47,6 +48,7 @@ fastify.route({
 });
 
 fastify.register(roomRouter, { prefix: "/api/rooms" });
+fastify.register(BookingRoute, { prefix: "/api/booking" });
 
 try {
   await fastify.listen({ port: Number(process.env.PORT ?? 4001), host: process.env.HOST ?? "0.0.0.0" });

@@ -177,21 +177,174 @@ export default function Dashboard() {
     ["ห้องไม่ว่าง", stats.unavailable, "occupied"], ["กำลังทำความสะอาด", stats.cleaning, "cleaning"],
   ];
 
-  return <div className="dashboard">
-    <section className="dashboard-heading"><div><p className="eyebrow">การจัดการโรงแรม</p><h1>ภาพรวมห้องพัก</h1><p>จัดการสถานะห้องพักให้พร้อมสำหรับผู้เข้าพักทุกคน</p></div>{canManage ? <div className="dashboard-actions"><button className="secondary-button" onClick={() => setRoomTypeEditorOpen(true)}>+ เพิ่มประเภทห้อง</button><button className="primary-button" onClick={() => setEditorRoom(null)}>+ เพิ่มห้องพัก</button></div> : <p className="view-only-note">ดูข้อมูลห้องพักได้เท่านั้น <a href="/login">เข้าสู่ระบบ</a> เพื่อจัดการห้องพัก</p>}</section>
-    <section className="stat-grid">{cards.map(([label, value, variant]) => <article className={`stat-card ${variant}`} key={String(label)}><p>{label}</p><strong>{value}</strong></article>)}</section>
-    <section className="table-card"><div className="section-heading"><div><h2>รายการห้องพัก</h2><p>{loading ? "กำลังโหลดห้องพัก…" : "แสดง " + rooms.length + " ห้อง"}</p></div><button className="text-button" onClick={() => void loadDashboard()}>รีเฟรช</button></div>
-      {error && <p className="form-error table-error">{error}</p>}
-      <div className="table-wrap"><table><thead><tr><th>ลำดับ</th><th>ประเภทห้อง</th><th>หมายเลขห้อง</th><th>สถานะ</th></tr></thead><tbody>
-        {!loading && rooms.map((room, index) => <tr key={room.id} tabIndex={0} onClick={() => void openDetails(room.id)} onKeyDown={(event) => { if (event.key === "Enter") void openDetails(room.id); }}><td>{index + 1}</td><td>{room.roomType.name}</td><td>{room.number}</td><td><span className={`status ${room.status.toLowerCase()}`}>{statusLabels[room.status as Exclude<RoomStatus, "DELETED">]}</span></td></tr>)}
-        {!loading && !rooms.length && <tr><td colSpan={4} className="empty-state">ยังไม่มีห้องพัก เพิ่มห้องพักแรกเพื่อเริ่มต้นใช้งาน</td></tr>}
-      </tbody></table></div>
-    </section>
-    {selectedRoom && <aside className="detail-panel"><div className="panel-heading"><div><p className="eyebrow">รายละเอียดห้องพัก</p><h2>ห้อง {selectedRoom.number}</h2></div><button className="icon-button" onClick={() => setSelectedRoom(null)} aria-label="ปิด">×</button></div>
-      <dl><div><dt>ประเภทห้อง</dt><dd>{selectedRoom.roomType.name}</dd></div><div><dt>ราคาต่อคืน</dt><dd>฿{selectedRoom.price.toLocaleString()}</dd></div><div><dt>สถานะ</dt><dd>{statusLabels[selectedRoom.status as Exclude<RoomStatus, "DELETED">]}</dd></div><div><dt>รายละเอียด</dt><dd>{selectedRoom.roomType.description || "ไม่มีรายละเอียด"}</dd></div><div><dt>สร้างเมื่อ</dt><dd>{new Date(selectedRoom.createdAt).toLocaleString()}</dd></div></dl>
-      {canManage && <div className="form-actions"><button className="secondary-button" onClick={() => setEditorRoom(selectedRoom)}>แก้ไข</button><button className="danger-button" onClick={() => void removeSelected()}>ลบ</button></div>}
-    </aside>}
-    {editorRoom !== undefined && <RoomEditor room={editorRoom} roomTypes={roomTypes} onClose={() => setEditorRoom(undefined)} onSaved={loadDashboard} />}
-    {isRoomTypeEditorOpen && <RoomTypeEditor onClose={() => setRoomTypeEditorOpen(false)} onSaved={loadDashboard} />}
-  </div>;
+  return (
+    <div className="dashboard">
+      <section className="dashboard-heading">
+        <div>
+          <p className="eyebrow">การจัดการโรงแรม</p>
+          <h1>ภาพรวมห้องพัก</h1>
+          <p>จัดการสถานะห้องพักให้พร้อมสำหรับผู้เข้าพักทุกคน</p>
+        </div>
+
+        {canManage ? (
+          <div className="dashboard-actions">
+            <button
+              className="secondary-button"
+              onClick={() => setRoomTypeEditorOpen(true)}
+            >
+              + เพิ่มประเภทห้อง
+            </button>
+            <button
+              className="primary-button"
+              onClick={() => setEditorRoom(null)}
+            >
+              + เพิ่มห้องพัก
+            </button>
+          </div>
+        ) : (
+          <p className="view-only-note">
+            ดูข้อมูลห้องพักได้เท่านั้น <a href="/login">เข้าสู่ระบบ</a> เพื่อจัดการห้องพัก
+          </p>
+        )}
+      </section>
+
+      <section className="stat-grid">
+        {cards.map(([label, value, variant]) => (
+          <article className={`stat-card ${variant}`} key={String(label)}>
+            <p>{label}</p>
+            <strong>{value}</strong>
+          </article>
+        ))}
+      </section>
+
+      <section className="table-card">
+        <div className="section-heading">
+          <div>
+            <h2>รายการห้องพัก</h2>
+            <p>{loading ? "กำลังโหลดห้องพัก…" : "แสดง " + rooms.length + " ห้อง"}</p>
+          </div>
+          <button className="text-button" onClick={() => void loadDashboard()}>
+            รีเฟรช
+          </button>
+        </div>
+
+        {error && <p className="form-error table-error">{error}</p>}
+
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ลำดับ</th>
+                <th>ประเภทห้อง</th>
+                <th>หมายเลขห้อง</th>
+                <th>สถานะ</th>
+              </tr>
+            </thead>
+            <tbody>
+              {!loading && rooms.map((room, index) => (
+                <tr
+                  key={room.id}
+                  tabIndex={0}
+                  onClick={() => void openDetails(room.id)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") void openDetails(room.id);
+                  }}
+                >
+                  <td>{index + 1}</td>
+                  <td>{room.roomType.name}</td>
+                  <td>{room.number}</td>
+                  <td>
+                    <span className={`status ${room.status.toLowerCase()}`}>
+                      {statusLabels[room.status as Exclude<RoomStatus, "DELETED">]}
+                    </span>
+                  </td>
+                </tr>
+              ))}
+              {!loading && !rooms.length && (
+                <tr>
+                  <td colSpan={4} className="empty-state">
+                    ยังไม่มีห้องพัก เพิ่มห้องพักแรกเพื่อเริ่มต้นใช้งาน
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {selectedRoom && (
+        <aside className="detail-panel">
+          <div className="panel-heading">
+            <div>
+              <p className="eyebrow">รายละเอียดห้องพัก</p>
+              <h2>ห้อง {selectedRoom.number}</h2>
+            </div>
+            <button
+              className="icon-button"
+              onClick={() => setSelectedRoom(null)}
+              aria-label="ปิด"
+            >
+              ×
+            </button>
+          </div>
+
+          <dl>
+            <div>
+              <dt>ประเภทห้อง</dt>
+              <dd>{selectedRoom.roomType.name}</dd>
+            </div>
+            <div>
+              <dt>ราคาต่อคืน</dt>
+              <dd>฿{selectedRoom.price.toLocaleString()}</dd>
+            </div>
+            <div>
+              <dt>สถานะ</dt>
+              <dd>{statusLabels[selectedRoom.status as Exclude<RoomStatus, "DELETED">]}</dd>
+            </div>
+            <div>
+              <dt>รายละเอียด</dt>
+              <dd>{selectedRoom.roomType.description || "ไม่มีรายละเอียด"}</dd>
+            </div>
+            <div>
+              <dt>สร้างเมื่อ</dt>
+              <dd>{new Date(selectedRoom.createdAt).toLocaleString()}</dd>
+            </div>
+          </dl>
+
+          {canManage && (
+            <div className="form-actions">
+              <button
+                className="secondary-button"
+                onClick={() => setEditorRoom(selectedRoom)}
+              >
+                แก้ไข
+              </button>
+              <button
+                className="danger-button"
+                onClick={() => void removeSelected()}
+              >
+                ลบ
+              </button>
+            </div>
+          )}
+        </aside>
+      )}
+
+      {editorRoom !== undefined && (
+        <RoomEditor
+          room={editorRoom}
+          roomTypes={roomTypes}
+          onClose={() => setEditorRoom(undefined)}
+          onSaved={loadDashboard}
+        />
+      )}
+
+      {isRoomTypeEditorOpen && (
+        <RoomTypeEditor
+          onClose={() => setRoomTypeEditorOpen(false)}
+          onSaved={loadDashboard}
+        />
+      )}
+    </div>
+  );
 }
